@@ -1,5 +1,16 @@
 # Endpoint Policy Monitor
 
+## Local integration demo
+
+Run these commands from the repository root with Docker Desktop using Linux containers.
+
+```powershell
+docker compose up --build -d --wait
+docker compose run --rm --no-deps verify
+```
+
+Open [Swagger UI](http://127.0.0.1:8088/docs). The [integration guide](docs/architecture.md) covers the local test identities, sample events, SQLite retry scenario, and AI acceptance plan.
+
 Endpoint Policy Monitor is planned to help IT admins define application-launch policies, preview them against past activity, and investigate alerts. Employees will be able to review their own alerts and ask why they were flagged. Milestone 1 is a local, foreground PowerShell prototype that captures one real process launch on an authorized Windows test PC.
 
 The [MVP functional specification](docs/mvp-spec.md) defines the admin and employee workflows and the end-to-end Notepad demo scenario.

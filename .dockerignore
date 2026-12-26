@@ -1,0 +1,15 @@
+*
+!backend/
+!backend/**
+!alembic.ini
+!integration/
+!integration/**
+!contracts/
+!contracts/events/
+!contracts/events/v1/
+!contracts/events/v1/examples/
+!contracts/events/v1/examples/windows.jsonl
+**/__pycache__/
+**/*.pyc
+**/.env
+**/*.pem

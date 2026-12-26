@@ -1,0 +1,70 @@
+name: endpoint-monitor
+x-image: &image
+  image: endpoint-monitor-local:dev
+  pull_policy: never
+
+services:
+  setup:
+    <<: *image
+    build: .
+    command: ["python", "-m", "integration.local", "setup"]
+    volumes:
+      - owner:/owner
+      - signing:/signing
+      - runtime:/runtime
+  db:
+    image: postgres:18
+    environment:
+      POSTGRES_DB: monitor
+      POSTGRES_PASSWORD_FILE: /owner/password
+    volumes:
+      - owner:/owner:ro
+      - data:/var/lib/postgresql
+    depends_on:
+      setup:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "monitor"]
+      interval: 3s
+      timeout: 3s
+      retries: 30
+  migrate:
+    <<: *image
+    command: ["python", "-m", "integration.local", "migrate"]
+    volumes:
+      - owner:/owner:ro
+      - runtime:/runtime:ro
+    depends_on:
+      db:
+        condition: service_healthy
+  api:
+    <<: *image
+    user: "10001:10001"
+    ports:
+      - "127.0.0.1:8088:8000"
+    volumes:
+      - runtime:/runtime:ro
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/openapi.json', timeout=3)"]
+      interval: 5s
+      timeout: 4s
+      retries: 20
+  verify:
+    <<: *image
+    profiles: ["test"]
+    command: ["python", "-m", "integration.verify"]
+    volumes:
+      - owner:/owner:ro
+      - signing:/signing:ro
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  data:
+  owner:
+  signing:
+  runtime:
