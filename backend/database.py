@@ -4,11 +4,11 @@ from contextlib import contextmanager
 from datetime import datetime
 from uuid import UUID
 
-from sqlalchemy import select, text
+from sqlalchemy import or_, select, text
 from sqlalchemy.dialects.postgresql import insert
 
 from backend.events import ApplicationLaunch
-from backend.schema_v1 import events
+from backend.schema_v1 import events, identity_mappings
 
 
 @contextmanager
@@ -32,7 +32,17 @@ def store_launch(connection, company_id: UUID, device_id: UUID, launch: Applicat
         occurred_at_raw=launch.occurred_at,
         occurred_at=datetime.fromisoformat(launch.occurred_at.replace("Z", "+00:00")),
     )
-    statement = insert(events).values(**values).on_conflict_do_nothing(
+    # Freeze attribution at ingestion. A new mapping must not change old retries.
+    employee = None
+    sid = getattr(launch.actor, "sid", None)
+    if sid:
+        mapping = identity_mappings.c
+        employee = connection.scalar(select(mapping.user_id).where(
+            mapping.company_id == company_id, mapping.device_id == device_id,
+            mapping.windows_sid == sid, mapping.valid_from <= values["occurred_at"],
+            or_(mapping.valid_until.is_(None), mapping.valid_until > values["occurred_at"]),
+        ))
+    statement = insert(events).values(**values, employee_id=employee).on_conflict_do_nothing(
         index_elements=["company_id", "event_id"]
     ).returning(events.c.event_id)
     if connection.scalar(statement) is not None:

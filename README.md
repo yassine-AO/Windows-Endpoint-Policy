@@ -6,6 +6,10 @@ The [MVP functional specification](docs/mvp-spec.md) defines the admin and emplo
 
 The [sample launch records](docs/sample-application-launches.jsonl) contain three events captured on the Windows test PC with the process account name redacted.
 
+## HTTP API
+
+The [FastAPI contract and setup](docs/api.md) cover dashboard and device authentication, enrollment, per-event receipts, policy publication, replay and personal alerts. Run the Alembic migrations through 0003 before starting the API.
+
 ## Rules and historical previews
 
 Use the [rules engine guide](docs/rules.md) to evaluate the Windows example locally. Revision 0002 adds comparison evidence to live alerts and historical matches.

@@ -28,6 +28,11 @@ def process_launch(conn, company_id: UUID, device_id: UUID, launch: ApplicationL
     """Store once and evaluate every version effective at the launch time."""
     if not store_launch(conn, company_id, device_id, launch):
         return {}
+    return evaluate_stored_launch(conn, company_id, launch)
+
+
+def evaluate_stored_launch(conn, company_id: UUID, launch: ApplicationLaunch):
+    """Evaluate a newly inserted record within its ingestion transaction."""
     at = datetime.fromisoformat(launch.occurred_at.replace("Z", "+00:00"))
     v = db.policy_versions.c
     query = _versions(company_id).where(

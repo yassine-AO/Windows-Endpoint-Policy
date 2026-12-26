@@ -1,0 +1,5 @@
+-r requirements-db.txt
+pydantic>=2.13,<2.14
+fastapi>=0.121,<1
+uvicorn>=0.32,<1
+PyJWT[crypto]>=2.10,<3
