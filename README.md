@@ -1,5 +1,24 @@
 # Endpoint Policy Monitor
 
+## C# Windows collector
+
+From the repository root with the .NET 9 SDK on Windows, build and test the foreground collector.
+
+```powershell
+dotnet build collector/windows -c Release
+dotnet test collector/tests -c Release
+```
+
+Run the executable on the authorized test PC in an elevated PowerShell window. Wait for Ready, then launch Notepad, Calculator or Paint. Press Ctrl+C to stop. For a timed run append `--seconds 30`.
+
+```powershell
+.\collector\windows\bin\Release\net9.0-windows\EndpointCollector.exe
+```
+
+Use `--config PATH` to select a local copy of [appsettings.json](collector/windows/appsettings.json). The bundled configuration uses a test UUID and matches executable names case-insensitively. Each filtered WMI process start emits one V1 JSON line on stdout. Progress and errors go to stderr. Account details can appear in the JSON. The [saved samples](collector/tests/windows-captures.jsonl) use replacement account names and SIDs.
+
+Three Notepad starts from System32 produced six distinct Notepad processes on the test PC. Event counts describe processes and can exceed user actions. This foreground collector currently emits locally. SQLite delivery and device enrollment follow in 4.2 and 4.3.
+
 ## Local integration demo
 
 Run these commands from the repository root with Docker Desktop using Linux containers.

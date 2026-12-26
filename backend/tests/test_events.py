@@ -43,6 +43,16 @@ def test_real_windows_events():
         assert row["payload"]["application_id"].casefold() == "notepad.exe"
 
 
+def test_csharp_collector_captures():
+    records = read_records(CONTRACT.parents[2] / "collector/tests/windows-captures.jsonl")
+    assert len({row["event_id"] for row in records}) == len(records)
+    assert {row["payload"]["application_id"].casefold() for row in records} == {
+        "notepad.exe", "calculatorapp.exe", "mspaint.exe",
+    }
+    for row in records:
+        check_event(row)
+
+
 def test_step_two_captures_need_explicit_enrichment():
     records = read_records(CONTRACT.parents[2] / "docs/sample-application-launches.jsonl")
     assert len(records) == 3
