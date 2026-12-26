@@ -6,6 +6,10 @@ The [MVP functional specification](docs/mvp-spec.md) defines the admin and emplo
 
 The [sample launch records](docs/sample-application-launches.jsonl) contain three events captured on the Windows test PC with the process account name redacted.
 
+## Rules and historical previews
+
+Use the [rules engine guide](docs/rules.md) to evaluate the Windows example locally. Revision 0002 adds comparison evidence to live alerts and historical matches.
+
 ## PostgreSQL database
 
 See the [database setup and isolation guide](docs/database.md) for the 11-table schema, Alembic migration, runtime grants and test environment. Database tests use a temporary PostgreSQL cluster when `initdb` and `pg_ctl` are available on PATH.

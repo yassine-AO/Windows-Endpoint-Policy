@@ -5,6 +5,7 @@ import secrets
 import shutil
 import socket
 import subprocess
+from datetime import datetime
 from uuid import UUID, uuid4
 
 import pytest
@@ -16,6 +17,8 @@ from sqlalchemy.exc import DBAPIError, IntegrityError
 from backend import schema_v1 as db
 from backend.database import company_transaction, store_launch
 from backend.events import ApplicationLaunch, CONTRACT
+from backend.rules_engine.service import preview, process_launch
+from backend.schema import alerts, replay_matches
 
 pytestmark = pytest.mark.skipif(
     not shutil.which("initdb") or not shutil.which("pg_ctl"),
@@ -167,3 +170,48 @@ def test_coverage_and_identity_intervals(engine):
             with pytest.raises(IntegrityError) as error, conn.begin_nested():
                 conn.execute(statement.values({start: "2026-12-27"}))
             assert error.value.orig.sqlstate == "23P01"
+
+
+def test_live_and_replay_use_identical_evidence(engine):
+    user, rule, version, node = [uuid4() for _ in range(4)]
+    samples = [row.model_copy(update={"device_id": str(node), "event_id": str(uuid4())})
+               for row in launches]
+    start, boundary, end = [datetime.fromisoformat(row.occurred_at) for row in samples]
+    with company_transaction(engine, b) as conn:
+        conn.execute(db.users.insert().values(
+            company_id=b, id=user, email="review@example.org", full_name="Reviewer", role="admin"))
+        conn.execute(db.devices.insert().values(company_id=b, id=node, hostname="Monitor"))
+        conn.execute(db.policies.insert().values(company_id=b, id=rule, name="Demo", created_by=user))
+        conn.execute(db.policy_versions.insert().values(
+            company_id=b, id=version, policy_id=rule, version_number=1, created_by=user,
+            status="draft", event_type="application_launch", severity="medium",
+            device_scope={"type": "devices", "device_ids": [str(node)]},
+            conditions={"all": [{"field": "payload.application_id",
+                                 "operator": "equals", "value": "notepad.exe"}]}))
+        assert process_launch(conn, b, node, samples[0]) == {}
+        run = preview(conn, b, version, user, start, end)
+        runs = db.replay_runs.c
+        assert conn.scalar(select(runs.coverage_status).where(runs.id == run)) == "insufficient"
+        assert conn.scalar(select(replay_matches.c.event_id).where(
+            replay_matches.c.replay_run_id == run)) == UUID(samples[0].event_id)
+        assert conn.scalar(select(func.count()).select_from(alerts)) == 0
+        conn.execute(db.policy_versions.update().where(db.policy_versions.c.id == version).values(
+            status="published", effective_from=boundary, effective_until=end))
+        result = process_launch(conn, b, node, samples[1])
+        assert result[version].outcome == "match"
+        assert process_launch(conn, b, node, samples[1]) == {}
+        assert process_launch(conn, b, node, samples[2]) == {}
+        coverage = db.collection_coverage.insert().values(
+            company_id=b, device_id=node, event_type="application_launch", status="available")
+        conn.execute(coverage.values(start_time=start, end_time=boundary))
+        partial = preview(conn, b, version, user, start, end)
+        assert conn.scalar(select(runs.coverage_status).where(runs.id == partial)) == "partial"
+        conn.execute(coverage.values(start_time=boundary, end_time=end))
+        complete = preview(conn, b, version, user, start, end)
+        row = conn.execute(select(db.replay_runs).where(runs.id == complete)).one()
+        assert (row.events_evaluated, row.matches_count, row.coverage_status) == (2, 2, "complete")
+        live = conn.execute(select(alerts).where(alerts.c.policy_version_id == version)).one()
+        assert live.event_id == UUID(samples[1].event_id)
+        assert live.evidence == result[version].evidence == conn.scalar(
+            select(replay_matches.c.evidence).where(
+                replay_matches.c.replay_run_id == complete, replay_matches.c.event_id == live.event_id))

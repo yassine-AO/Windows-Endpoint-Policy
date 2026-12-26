@@ -3,7 +3,7 @@ import os
 from alembic import context
 from sqlalchemy import create_engine, pool
 
-from backend.schema_v1 import metadata
+from backend.schema import metadata
 
 
 def migrate(connection):
