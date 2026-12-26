@@ -17,7 +17,23 @@ Run the executable on the authorized test PC in an elevated PowerShell window. W
 
 Use `--config PATH` to select a local copy of [appsettings.json](collector/windows/appsettings.json). The bundled configuration uses a test UUID and matches executable names case-insensitively. Each filtered WMI process start emits one V1 JSON line on stdout. Progress and errors go to stderr. Account details can appear in the JSON. The [saved samples](collector/tests/windows-captures.jsonl) use replacement account names and SIDs.
 
-Three Notepad starts from System32 produced six distinct Notepad processes on the test PC. Event counts describe processes and can exceed user actions. This foreground collector currently emits locally. SQLite delivery and device enrollment follow in 4.2 and 4.3.
+Three Notepad starts from System32 produced six distinct Notepad processes on the test PC. Event counts describe processes and can exceed user actions.
+
+### Durable local queue
+
+The collector commits the original V1 JSON before writing it to stdout. Each device has its own SQLite file in `%LOCALAPPDATA%\EndpointCollector\queue` under the account running the collector. Use `--queue-dir PATH` to choose another directory. Rows contain account information when available. Keep the database local. Pending and rejected rows persist until acknowledged or reviewed, so monitor disk usage during long offline runs.
+
+```powershell
+.\collector\windows\bin\Release\net9.0-windows\EndpointCollector.exe --queue-status
+```
+
+For manual delivery, configure the enrolled device UUID in a local settings file **before capture** and supply its token through the process environment variable `ENDPOINT_DEVICE_TOKEN`. Run with the same account, configuration and queue directory as capture.
+
+```powershell
+.\collector\windows\bin\Release\net9.0-windows\EndpointCollector.exe --config .\collector\windows\appsettings.local.json --send-once
+```
+
+This sends up to 100 pending events in insertion order to the local Compose API on 127.0.0.1:8088. A failed request or malformed receipt list leaves the batch intact. Retry with the same command. Stored and duplicate receipts remove rows. Invalid, conflicting and wrong-device receipts retain the original record with a rejection reason outside the retry queue. Check counts with `--queue-status`. The default collector records locally. Automatic delivery and enrollment are planned in 4.3.
 
 ## Local integration demo
 

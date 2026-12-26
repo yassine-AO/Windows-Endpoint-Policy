@@ -5,3 +5,5 @@ __pycache__/
 collector/**/bin/
 collector/**/obj/
 collector/**/appsettings.local.json
+*.sqlite3
+*.sqlite3-*
