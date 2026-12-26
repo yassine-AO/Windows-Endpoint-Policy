@@ -6,6 +6,10 @@ The [MVP functional specification](docs/mvp-spec.md) defines the admin and emplo
 
 The [sample launch records](docs/sample-application-launches.jsonl) contain three events captured on the Windows test PC with the process account name redacted.
 
+## PostgreSQL database
+
+See the [database setup and isolation guide](docs/database.md) for the 11-table schema, Alembic migration, runtime grants and test environment. Database tests use a temporary PostgreSQL cluster when `initdb` and `pg_ctl` are available on PATH.
+
 ## V1 event contract
 
 The [Pydantic model](backend/events.py) exports a [Draft 2020-12 JSON Schema](contracts/events/v1/application_launch.schema.json) for both producers and consumers. Enable date-time format checks in schema validators. Use Python 3.11+ from the repository root.
