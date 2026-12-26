@@ -1,0 +1,52 @@
+# Endpoint Policy Monitor
+
+Endpoint Policy Monitor is planned to help IT admins define application-launch policies, preview them against past activity, and investigate alerts. Employees will be able to review their own alerts and ask why they were flagged. Milestone 1 is a local, foreground PowerShell prototype that captures one real process launch on an authorized Windows test PC.
+
+The [MVP functional specification](docs/mvp-spec.md) defines the admin and employee workflows and the end-to-end Notepad demo scenario.
+
+The [sample launch records](docs/sample-application-launches.jsonl) contain three events captured on the Windows test PC with the process account name redacted.
+
+## V1 event contract
+
+The [Pydantic model](backend/events.py) exports a [Draft 2020-12 JSON Schema](contracts/events/v1/application_launch.schema.json) for both producers and consumers. Enable date-time format checks in schema validators. Use Python 3.11+ from the repository root.
+
+```powershell
+python -m pip install -r backend/requirements-test.txt
+python -m pytest -q
+```
+
+After changing the model, regenerate with `python -m backend.events` and review the schema diff. Breaking wire changes need a new version. Tests check schema drift, invalid inputs, and the [three real V1 launches](contracts/events/v1/examples/windows.jsonl). Their account names and SIDs are replaced with sample values. The step 2 captures lack PIDs and device UUIDs. Tests supply fixture values only for those older records.
+
+To capture V1 in elevated Windows PowerShell, use this test device UUID and launch Notepad after readiness.
+
+```powershell
+powershell.exe -NoProfile -File .\scripts\capture-launch.ps1 -V1 -ExecutableName notepad.exe -DeviceId a4c24758-07b1-4def-9470-25be8523c061 -TimeoutSeconds 30
+```
+
+V1 preserves the original executable spelling and UTC timestamp. The required actor field accepts a process account or null. Treat the process ID as context since Windows can reuse it. Preserve the event UUID across delivery retries. Device enrollment, employee mapping, queuing, and ingestion are planned separately.
+
+## Capture a launch with the original step 2 format
+
+From the repository directory in Windows PowerShell, run:
+
+```powershell
+powershell.exe -NoProfile -File .\scripts\capture-launch.ps1 -ExecutableName notepad.exe -DeviceId TEST-PC-01 -TimeoutSeconds 30
+```
+
+Wait for the `Ready` message, then launch a **new** Notepad process on the same PC, for example from a second PowerShell window:
+
+```powershell
+Start-Process "$env:WINDIR\System32\notepad.exe"
+```
+
+The script emits one JSON record to standard output, then exits:
+
+```json
+{"event_type":"application_launch","application_id":"notepad.exe","device_id":"TEST-PC-01","user_id":"TEST-PC-01\\TestUser","occurred_at":"2026-12-23T12:34:56.1234567Z"}
+```
+
+The example values are illustrative. `application_id` and `occurred_at` come from the Windows process-start event. `user_id` is the event's SID translated to an account name when possible; if translation fails, the SID is used. If the event has no usable SID, `user_id` is `null` and a limitation message appears on standard error. Readiness, timeout, and error messages also go to standard error, leaving standard output as JSON only. A timeout exits with code 2 and no JSON; other capture errors exit with code 1.
+
+To verify the timeout, repeat the capture command with `-TimeoutSeconds 5` and do not open Notepad. After the readiness message, expect a timeout message, no JSON, and `$LASTEXITCODE` of `2`.
+
+This uses the local `Win32_ProcessStartTrace` WMI event source. On the current test PC, WMI subscription returned `Access denied` from a non-elevated PowerShell session, so run the command in an elevated Windows PowerShell window on an authorized test PC. Permissions and event availability still depend on the machine's WMI configuration. It observes launches after the readiness message, not processes that were already running. The event identifies the process account, which can differ from the person who initiated the launch. No service, background installation, backend, or database is involved.

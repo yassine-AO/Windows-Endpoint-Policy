@@ -1,0 +1,4 @@
+pydantic>=2.13,<2.14
+jsonschema>=4.26,<5
+rfc3339-validator>=0.1.4,<1
+pytest>=8,<10

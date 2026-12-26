@@ -1,0 +1,16 @@
+{
+  "event_id": "cae49d17-e3bd-43aa-b0d2-ce342eeecc0d",
+  "schema_version": 1,
+  "event_type": "application_launch",
+  "source": "windows_collector",
+  "device_id": "a4c24758-07b1-4def-9470-25be8523c061",
+  "occurred_at": "2026-12-26T11:18:36.7036097Z",
+  "actor": {
+    "sid": "S-1-5-21-1000-2000-3000-1001",
+    "username": "TEST-PC-01\\SampleUser"
+  },
+  "payload": {
+    "application_id": "Notepad.exe",
+    "process_id": 12880
+  }
+}
